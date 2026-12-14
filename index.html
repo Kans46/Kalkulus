@@ -1,14 +1,2496 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kalkulator Optimasi Produksi Konveksi — Model Lagrange &amp; Interpolasi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-page: #f4f5f2;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8faf8;
+      --bg-input: #ffffff;
+      --border: #e1e5e0;
+      --border-strong: #cbd2c9;
+
+      --navy-900: #152238;
+      --navy-800: #1e3150;
+      --navy-700: #294168;
+      --slate-700: #334155;
+      --slate-600: #475569;
+      --slate-500: #64748b;
+      --slate-400: #94a3b8;
+
+      --sage-700: #225444;
+      --sage-600: #2d6a56;
+      --sage-500: #3c866d;
+      --sage-100: #e7f3ee;
+      --sage-200: #cbe5da;
+
+      --terra-700: #a64329;
+      --terra-600: #c8593b;
+      --terra-500: #dd7153;
+      --terra-100: #fdf1ed;
+      --terra-200: #f9d8ce;
+
+      --red-700: #b91c1c;
+      --red-600: #dc2626;
+      --red-100: #fef2f2;
+      --red-200: #fecaca;
+
+      --amber-700: #b45309;
+      --amber-100: #fffbeb;
+      --amber-200: #fde68a;
+
+      --shadow-sm: 0 1px 2px rgba(21, 34, 56, 0.05);
+      --shadow-md: 0 4px 16px rgba(21, 34, 56, 0.06);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--navy-900);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Top Header */
+    .topbar {
+      background: linear-gradient(135deg, var(--navy-900) 0%, var(--navy-800) 65%, #234743 100%);
+      color: #ffffff;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 1.25rem 1.5rem;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.14);
+    }
+
+    .topbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+    }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--sage-500), var(--terra-600));
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    .brand-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .brand-subtitle {
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.78);
+      margin-top: 0.15rem;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    .pill-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.38rem 0.75rem;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #e2f1ec;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .btn-reset {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      background: #ffffff;
+      color: var(--navy-900);
+      border: none;
+      border-radius: 10px;
+      padding: 0.52rem 0.95rem;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+
+    .btn-reset:hover {
+      background: var(--sage-100);
+      transform: translateY(-1px);
+    }
+
+    /* Main Two-Column Dashboard */
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 1.5rem;
+    }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: minmax(340px, 430px) minmax(0, 1fr);
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) {
+      .dashboard-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .container {
+        padding: 1rem;
+      }
+      .topbar {
+        padding: 1rem;
+      }
+    }
+
+    /* Card Base */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-header {
+      padding: 1.15rem 1.35rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .card-title-group {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .step-badge {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--sage-100);
+      color: var(--sage-700);
+      font-weight: 800;
+      font-size: 0.78rem;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .card-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--navy-900);
+    }
+
+    .card-body {
+      padding: 1.25rem 1.35rem;
+    }
+
+    /* Left Panel Inputs */
+    .left-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1.15rem;
+      position: sticky;
+      top: 96px;
+    }
+
+    @media (max-width: 1080px) {
+      .left-stack {
+        position: static;
+      }
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-bottom: 1rem;
+    }
+
+    .preset-btn {
+      font-family: inherit;
+      font-size: 0.73rem;
+      font-weight: 600;
+      padding: 0.34rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--slate-700);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--sage-600);
+      color: var(--sage-700);
+      background: var(--sage-100);
+    }
+
+    .preset-btn.active {
+      background: var(--navy-900);
+      color: #ffffff;
+      border-color: var(--navy-900);
+    }
+
+    .field-group {
+      margin-bottom: 1.1rem;
+    }
+
+    .field-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.42rem;
+    }
+
+    .field-label {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--navy-900);
+    }
+
+    .field-hint {
+      font-size: 0.74rem;
+      color: var(--slate-500);
+      font-weight: 500;
+    }
+
+    .stepper-wrap {
+      display: flex;
+      align-items: stretch;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--bg-input);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .stepper-wrap:focus-within {
+      border-color: var(--sage-600);
+      box-shadow: 0 0 0 3px rgba(45, 106, 86, 0.14);
+    }
+
+    .stepper-btn {
+      width: 38px;
+      border: none;
+      background: var(--bg-subtle);
+      color: var(--navy-900);
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+
+    .stepper-btn:hover {
+      background: var(--sage-100);
+      color: var(--sage-700);
+    }
+
+    .stepper-input {
+      width: 100%;
+      border: none;
+      outline: none;
+      text-align: center;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--navy-900);
+      padding: 0.55rem 0.5rem;
+      background: transparent;
+    }
+
+    .unit-tag {
+      display: flex;
+      align-items: center;
+      padding: 0 0.75rem;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--slate-500);
+      background: var(--bg-subtle);
+      border-left: 1px solid var(--border);
+    }
+
+    /* Slider for Susut */
+    .slider-container {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0.9rem 1rem;
+    }
+
+    .slider-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      margin-top: 0.35rem;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 6px;
+      border-radius: 999px;
+      background: #d5dcd5;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--terra-600);
+      border: 3px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--terra-600);
+      border: 3px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+    }
+
+    .susut-num-box {
+      display: flex;
+      align-items: center;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: #ffffff;
+      padding: 0.28rem 0.5rem;
+      width: 84px;
+    }
+
+    .susut-num-box input {
+      width: 100%;
+      border: none;
+      outline: none;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.9rem;
+      font-weight: 700;
+      text-align: right;
+      color: var(--terra-700);
+    }
+
+    .susut-num-box span {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--slate-500);
+      margin-left: 0.2rem;
+    }
+
+    .boxer-note {
+      margin-top: 0.7rem;
+      padding: 0.65rem 0.75rem;
+      border-radius: var(--radius-sm);
+      background: var(--terra-100);
+      border: 1px solid var(--terra-200);
+      font-size: 0.76rem;
+      color: var(--terra-700);
+      display: flex;
+      gap: 0.5rem;
+      align-items: flex-start;
+      line-height: 1.45;
+    }
+
+    /* Accordion for Operational Params */
+    .accordion-header {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 1.05rem 1.35rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+    }
+
+    .accordion-header:hover {
+      background: var(--bg-subtle);
+    }
+
+    .accordion-chevron {
+      transition: transform 0.22s ease;
+      color: var(--slate-500);
+    }
+
+    .accordion-open .accordion-chevron {
+      transform: rotate(180deg);
+    }
+
+    .accordion-body {
+      display: none;
+      padding: 0.25rem 1.35rem 1.35rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .accordion-open .accordion-body {
+      display: block;
+    }
+
+    .param-section-title {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--sage-700);
+      margin: 1rem 0 0.55rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .param-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+    }
+
+    .mini-field label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--slate-600);
+      margin-bottom: 0.25rem;
+    }
+
+    .mini-input-wrap {
+      display: flex;
+      align-items: center;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    .mini-input-wrap:focus-within {
+      border-color: var(--sage-600);
+      box-shadow: 0 0 0 2px rgba(45, 106, 86, 0.12);
+    }
+
+    .mini-prefix {
+      padding: 0.42rem 0 0.42rem 0.55rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--slate-500);
+    }
+
+    .mini-input {
+      width: 100%;
+      border: none;
+      outline: none;
+      padding: 0.42rem 0.55rem;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--navy-900);
+      background: transparent;
+      min-width: 0;
+    }
+
+    .mini-suffix {
+      padding: 0.42rem 0.55rem 0.42rem 0.25rem;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--slate-500);
+      white-space: nowrap;
+    }
+
+    .cap-summary-pill {
+      margin-top: 0.55rem;
+      padding: 0.48rem 0.7rem;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px dashed var(--border-strong);
+      font-size: 0.74rem;
+      color: var(--slate-600);
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    /* Right Panel: Tabs & Content */
+    .right-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .tab-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 0.45rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tab-buttons {
+      display: flex;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--slate-600);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 0.58rem 1rem;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      background: var(--bg-subtle);
+      color: var(--navy-900);
+    }
+
+    .tab-btn.active {
+      background: var(--navy-900);
+      color: #ffffff;
+    }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--sage-700);
+      padding: 0.35rem 0.75rem;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--sage-500);
+      box-shadow: 0 0 0 3px var(--sage-200);
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    /* Alert Banners */
+    .alert-banner {
+      border-radius: var(--radius-md);
+      padding: 0.9rem 1.15rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+
+    .alert-danger {
+      background: var(--red-100);
+      border: 1px solid var(--red-200);
+      color: var(--red-700);
+    }
+
+    .alert-success {
+      background: var(--sage-100);
+      border: 1px solid var(--sage-200);
+      color: var(--sage-700);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    @media (max-width: 880px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.2rem 1.25rem;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.7rem;
+    }
+
+    .kpi-card.hero {
+      background: linear-gradient(155deg, var(--navy-900) 0%, #1d3557 70%, #244a47 100%);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: var(--shadow-md);
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--slate-500);
+    }
+
+    .kpi-card.hero .kpi-label {
+      color: rgba(255, 255, 255, 0.76);
+    }
+
+    .kpi-value {
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .kpi-card.hero .kpi-value {
+      font-size: 1.95rem;
+      color: #ffffff;
+    }
+
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: var(--slate-600);
+      line-height: 1.45;
+    }
+
+    .kpi-card.hero .kpi-sub {
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.24rem 0.6rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .badge-sage {
+      background: var(--sage-100);
+      color: var(--sage-700);
+      border: 1px solid var(--sage-200);
+    }
+
+    .badge-terra {
+      background: var(--terra-100);
+      color: var(--terra-700);
+      border: 1px solid var(--terra-200);
+    }
+
+    .badge-red {
+      background: var(--red-100);
+      color: var(--red-700);
+      border: 1px solid var(--red-200);
+    }
+
+    .badge-navy-dark {
+      background: rgba(255, 255, 255, 0.14);
+      color: #d6f5ea;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    /* Progress Bar inside Hours KPI */
+    .cap-bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: #e9ece8;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .cap-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--sage-600);
+      transition: width 0.25s ease, background-color 0.25s ease;
+    }
+
+    .cap-bar-fill.overtime {
+      background: var(--terra-600);
+    }
+
+    .cap-bar-fill.overcap {
+      background: var(--red-600);
+    }
+
+    /* Continuous Lagrange Strip */
+    .lagrange-card {
+      background: linear-gradient(to right, #ffffff, #f8fbf9);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--sage-600);
+      border-radius: var(--radius-md);
+      padding: 1.05rem 1.25rem;
+    }
+
+    .lagrange-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .lagrange-title {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--navy-900);
+    }
+
+    .formula-pill {
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--navy-900);
+      color: #e8f5ef;
+      padding: 0.3rem 0.7rem;
+      border-radius: 8px;
+    }
+
+    .lagrange-metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.85rem;
+    }
+
+    @media (max-width: 960px) {
+      .lagrange-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 520px) {
+      .lagrange-metrics {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .l-metric {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.65rem 0.8rem;
+    }
+
+    .l-metric-label {
+      font-size: 0.72rem;
+      color: var(--slate-500);
+      font-weight: 600;
+    }
+
+    .l-metric-val {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--navy-900);
+      margin-top: 0.15rem;
+    }
+
+    .l-metric-sub {
+      font-size: 0.7rem;
+      color: var(--slate-500);
+      margin-top: 0.1rem;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    th {
+      text-align: left;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--slate-500);
+      padding: 0.75rem 1rem;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 0.82rem 1rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--navy-900);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .num-col {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .total-row td {
+      background: #f2f6f4;
+      font-weight: 800;
+      font-size: 0.92rem;
+      border-top: 2px solid var(--sage-600);
+      color: var(--navy-900);
+    }
+
+    .share-bar-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.55rem;
+    }
+
+    .share-track {
+      width: 72px;
+      height: 6px;
+      border-radius: 999px;
+      background: #e6eae5;
+      overflow: hidden;
+    }
+
+    .share-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--sage-600);
+    }
+
+    /* Charts Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: minmax(280px, 0.95fr) minmax(320px, 1.25fr);
+      gap: 1.25rem;
+    }
+
+    @media (max-width: 960px) {
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .chart-box {
+      position: relative;
+      height: 270px;
+      width: 100%;
+    }
+
+    .edu-callout {
+      margin-top: 0.95rem;
+      padding: 0.75rem 0.9rem;
+      border-radius: 10px;
+      background: var(--terra-100);
+      border: 1px solid var(--terra-200);
+      font-size: 0.78rem;
+      color: var(--terra-700);
+      line-height: 1.5;
+    }
+
+    /* Reference / Validation Tab */
+    .math-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    @media (max-width: 820px) {
+      .math-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .math-block {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.15rem;
+    }
+
+    .math-block h4 {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--navy-900);
+      margin-bottom: 0.55rem;
+    }
+
+    .eq-box {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 0.85rem;
+      font-size: 0.8rem;
+      color: var(--navy-800);
+      margin: 0.5rem 0;
+      overflow-x: auto;
+    }
+
+    .kloter-row {
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+
+    .kloter-row:hover {
+      background: var(--sage-100);
+    }
+
+    .kloter-row.highlight-kloter {
+      background: #eff7f4;
+      font-weight: 600;
+    }
+
+    .btn-load-kloter {
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.28rem 0.6rem;
+      border-radius: 6px;
+      border: 1px solid var(--sage-600);
+      background: #ffffff;
+      color: var(--sage-700);
+      cursor: pointer;
+    }
+
+    .btn-load-kloter:hover {
+      background: var(--sage-600);
+      color: #ffffff;
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 0.76rem;
+      color: var(--slate-500);
+      padding: 1.5rem 0 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Kalkulator Optimasi Produksi Konveksi</h1>
+          <p class="brand-subtitle">
+            Minimasi Biaya Mingguan Celana Kulot Motif Rayon (Reguler &amp; Jumbo) • Interpolasi Dua Variabel &amp; Pengali Lagrange
+          </p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="pill-tag">Studi Kasus: Tanika Outfit</span>
+        <button type="button" id="btnResetAll" class="btn-reset">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+          Reset Default Penelitian
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="container">
+    <div class="dashboard-grid">
+      <!-- LEFT PANEL: INPUTS & PARAMETERS -->
+      <aside class="left-stack">
+        <!-- Section A: Primary Production Targets & Shrinkage -->
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="step-badge">A</span>
+              <h2 class="card-title">Target Produksi Mingguan &amp; Susut</h2>
+            </div>
+            <span class="field-hint">Real-time</span>
+          </div>
+          <div class="card-body">
+            <!-- Quick scenario presets -->
+            <div class="preset-row" aria-label="Preset skenario cepat">
+              <button type="button" class="preset-btn active" data-preset="default">Default (450 / 600)</button>
+              <button type="button" class="preset-btn" data-preset="normal">Batas Normal (432 / 480)</button>
+              <button type="button" class="preset-btn" data-preset="max">Kapasitas Maks (600 / 630)</button>
+              <button type="button" class="preset-btn" data-preset="retail">Skala Eceran (250 / 350)</button>
+            </div>
+
+            <!-- Target Reguler -->
+            <div class="field-group">
+              <div class="field-label-row">
+                <label class="field-label" for="inpReguler">Target Ukuran Reguler</label>
+                <span class="field-hint" id="hintReguler">225 jam • 675 m</span>
+              </div>
+              <div class="stepper-wrap">
+                <button type="button" class="stepper-btn" data-step="-10" data-target="inpReguler" aria-label="Kurangi target reguler">−</button>
+                <input id="inpReguler" class="stepper-input" type="number" min="0" step="1" value="450" />
+                <button type="button" class="stepper-btn" data-step="10" data-target="inpReguler" aria-label="Tambah target reguler">+</button>
+                <span class="unit-tag">pcs</span>
+              </div>
+            </div>
+
+            <!-- Target Jumbo -->
+            <div class="field-group">
+              <div class="field-label-row">
+                <label class="field-label" for="inpJumbo">Target Ukuran Jumbo</label>
+                <span class="field-hint" id="hintJumbo">400 jam • 1.200 m</span>
+              </div>
+              <div class="stepper-wrap">
+                <button type="button" class="stepper-btn" data-step="-10" data-target="inpJumbo" aria-label="Kurangi target jumbo">−</button>
+                <input id="inpJumbo" class="stepper-input" type="number" min="0" step="1" value="600" />
+                <button type="button" class="stepper-btn" data-step="10" data-target="inpJumbo" aria-label="Tambah target jumbo">+</button>
+                <span class="unit-tag">pcs</span>
+              </div>
+            </div>
+
+            <!-- Susut Kain -->
+            <div class="field-group">
+              <div class="slider-container">
+                <div class="field-label-row">
+                  <label class="field-label" for="inpSusutRange">Estimasi Susut Kain / Sisa Potong</label>
+                  <span class="field-hint" id="hintSusutMeter">+0 m kain</span>
+                </div>
+                <div class="slider-controls">
+                  <input id="inpSusutRange" type="range" min="0" max="20" step="0.5" value="0" />
+                  <div class="susut-num-box">
+                    <input id="inpSusutNum" type="number" min="0" max="20" step="0.5" value="0" aria-label="Persentase susut kain" />
+                    <span>%</span>
+                  </div>
+                </div>
+                <div class="boxer-note">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M12 16v-4" />
+                    <path d="M12 8h.01" />
+                  </svg>
+                  <span>
+                    <strong>Pemanfaatan Perca:</strong> Sisa potong/susut kain rayon dapat diolah menjadi produk sampingan
+                    <strong>celana boxer</strong> untuk memulihkan sebagian biaya bahan baku.
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section B: Collapsible Operational Parameters & Rates -->
+        <section class="card" id="accordionParams">
+          <button type="button" class="accordion-header" id="btnToggleParams" aria-expanded="false">
+            <div class="card-title-group">
+              <span class="step-badge">B</span>
+              <div>
+                <div class="card-title">Parameter Operasional &amp; Tarif</div>
+                <div class="field-hint">Terisi default penelitian (klik untuk ubah)</div>
+              </div>
+            </div>
+            <svg class="accordion-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+
+          <div class="accordion-body" id="paramsBody">
+            <!-- Tenaga Kerja & Jam -->
+            <div class="param-section-title">
+              <span>Tenaga Kerja &amp; Kapasitas Jam</span>
+            </div>
+            <div class="param-grid-2">
+              <div class="mini-field">
+                <label for="pPenjahit">Jumlah Penjahit</label>
+                <div class="mini-input-wrap">
+                  <input id="pPenjahit" class="mini-input param-input" type="number" min="1" step="1" value="12" />
+                  <span class="mini-suffix">orang</span>
+                </div>
+              </div>
+              <div class="mini-field">
+                <label for="pHari">Hari Kerja / Minggu</label>
+                <div class="mini-input-wrap">
+                  <input id="pHari" class="mini-input param-input" type="number" min="1" max="7" step="1" value="6" />
+                  <span class="mini-suffix">hari</span>
+                </div>
+              </div>
+              <div class="mini-field">
+                <label for="pJamNormal">Jam Kerja Normal</label>
+                <div class="mini-input-wrap">
+                  <input id="pJamNormal" class="mini-input param-input" type="number" min="1" step="0.5" value="8" />
+                  <span class="mini-suffix">jam/hari</span>
+                </div>
+              </div>
+              <div class="mini-field">
+                <label for="pJamLembur">Maksimal Lembur</label>
+                <div class="mini-input-wrap">
+                  <input id="pJamLembur" class="mini-input param-input" type="number" min="0.5" step="0.5" value="2" />
+                  <span class="mini-suffix">jam/hari</span>
+                </div>
+              </div>
+            </div>
+            <div class="cap-summary-pill">
+              <span>Normal: <strong class="mono" id="lblCapNormal">576 jam</strong></span>
+              <span>Maksimal: <strong class="mono" id="lblCapMax">720 jam</strong></span>
+              <span>Kuota: <strong class="mono" id="lblOrangHari">72 orang-hari</strong></span>
+            </div>
+
+            <!-- Produktivitas & Kebutuhan Kain -->
+            <div class="param-section-title">
+              <span>Produktivitas &amp; Konsumsi Kain</span>
+            </div>
+            <div class="param-grid-2">
+              <div class="mini-field">
+                <label for="pJahitReg">Kecepatan Jahit Reguler</label>
+                <div class="mini-input-wrap">
+                  <input id="pJahitReg" class="mini-input param-input" type="number" min="0.1" step="0.1" value="2.0" />
+                  <span class="mini-suffix">pcs/jam</span>
+                </div>
+              </div>
+              <div class="mini-field">
+                <label for="pJahitJum">Kecepatan Jahit Jumbo</label>
+                <div class="mini-input-wrap">
+                  <input id="pJahitJum" class="mini-input param-input" type="number" min="0.1" step="0.1" value="1.5" />
+                  <span class="mini-suffix">pcs/jam</span>
+                </div>
+              </div>
+              <div class="mini-field">
+                <label for="pKainReg">Kain Reguler</label>
+                <div class="mini-input-wrap">
+                  <input id="pKainReg" class="mini-input param-input" type="number" min="0.1" step="0.1" value="1.5" />
+                  <span class="mini-suffix">m/pcs</span>
+                </div>
+              </div>
+              <div class="mini-field">
+                <label for="pKainJum">Kain Jumbo</label>
+                <div class="mini-input-wrap">
+                  <input id="pKainJum" class="mini-input param-input" type="number" min="0.1" step="0.1" value="2.0" />
+                  <span class="mini-suffix">m/pcs</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Harga Kain & Gulung -->
+            <div class="param-section-title">
+              <span>Spesifikasi Gulung &amp; Tarif Kain</span>
+            </div>
+            <div class="param-grid-2">
+              <div class="mini-field">
+                <label for="pMeterGulung">Panjang 1 Gulung (150 yd)</label>
+                <div class="mini-input-wrap">
+                  <input id="pMeterGulung" class="mini-input param-input" type="number" min="1" step="0.01" value="137.16" />
+                  <span class="mini-suffix">meter</span>
+                </div>
+              </div>
+              <div class="mini-field">
+                <label for="pMinGrosir">Minimal Grosir</label>
+                <div class="mini-input-wrap">
+                  <input id="pMinGrosir" class="mini-input param-input" type="number" min="1" step="1" value="13" />
+                  <span class="mini-suffix">gulung</span>
+                </div>
+              </div>
+              <div class="mini-field">
+                <label for="pHargaEcer">Harga Kain Eceran</label>
+                <div class="mini-input-wrap">
+                  <span class="mini-prefix">Rp</span>
+                  <input id="pHargaEcer" class="mini-input param-input" type="number" min="0" step="50000" value="4500000" />
+                </div>
+              </div>
+              <div class="mini-field">
+                <label for="pHargaGrosir">Harga Kain Grosir</label>
+                <div class="mini-input-wrap">
+                  <span class="mini-prefix">Rp</span>
+                  <input id="pHargaGrosir" class="mini-input param-input" type="number" min="0" step="50000" value="4250000" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Upah & Komponen Lain -->
+            <div class="param-section-title">
+              <span>Upah Jahit, Aksesoris &amp; Biaya Tetap</span>
+            </div>
+            <div class="param-grid-2">
+              <div class="mini-field">
+                <label for="pUpahNormal">Upah Normal / Orang-Hari</label>
+                <div class="mini-input-wrap">
+                  <span class="mini-prefix">Rp</span>
+                  <input id="pUpahNormal" class="mini-input param-input" type="number" min="0" step="5000" value="75000" />
+                </div>
+              </div>
+              <div class="mini-field">
+                <label for="pUpahLembur">Upah Lembur / Orang-Hari</label>
+                <div class="mini-input-wrap">
+                  <span class="mini-prefix">Rp</span>
+                  <input id="pUpahLembur" class="mini-input param-input" type="number" min="0" step="5000" value="100000" />
+                </div>
+              </div>
+              <div class="mini-field">
+                <label for="pAksReg">Aksesoris Reguler / pcs</label>
+                <div class="mini-input-wrap">
+                  <span class="mini-prefix">Rp</span>
+                  <input id="pAksReg" class="mini-input param-input" type="number" min="0" step="500" value="6500" />
+                </div>
+              </div>
+              <div class="mini-field">
+                <label for="pAksJum">Aksesoris Jumbo / pcs</label>
+                <div class="mini-input-wrap">
+                  <span class="mini-prefix">Rp</span>
+                  <input id="pAksJum" class="mini-input param-input" type="number" min="0" step="500" value="7000" />
+                </div>
+              </div>
+            </div>
+            <div class="mini-field" style="margin-top: 0.65rem;">
+              <label for="pBiayaTetap">Biaya Tetap Mingguan (Listrik, Perawatan Mesin, Operasional)</label>
+              <div class="mini-input-wrap">
+                <span class="mini-prefix">Rp</span>
+                <input id="pBiayaTetap" class="mini-input param-input" type="number" min="0" step="25000" value="350000" />
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- RIGHT PANEL: RESULTS & VISUALIZATIONS -->
+      <div class="right-stack">
+        <!-- Navigation Tabs -->
+        <nav class="tab-bar" aria-label="Navigasi tampilan hasil">
+          <div class="tab-buttons" role="tablist">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="hasil">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 3v18h18" />
+                <path d="m19 9-5 5-4-4-3 3" />
+              </svg>
+              Hasil Optimasi &amp; Grafik
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="referensi">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+              </svg>
+              Referensi Model &amp; Validasi 7 Kloter
+            </button>
+          </div>
+          <span class="live-badge">
+            <span class="live-dot"></span>
+            Kalkulasi Otomatis Aktif
+          </span>
+        </nav>
+
+        <!-- TAB 1: RESULTS & CHARTS -->
+        <div class="tab-panel active" id="panel-hasil">
+          <!-- Over Capacity Warning Banner -->
+          <div id="bannerOverCap" class="alert-banner alert-danger hidden" role="alert">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;">
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+              <path d="M12 9v4" />
+              <path d="M12 17h.01" />
+            </svg>
+            <div id="textOverCap">
+              <strong>Peringatan:</strong> Target melebihi kapasitas maksimal produksi (720 jam/minggu)!
+            </div>
+          </div>
+
+          <!-- Wholesale Smart Optimization Notification -->
+          <div id="bannerWholesaleOpt" class="alert-banner alert-success hidden" role="status">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;">
+              <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+            </svg>
+            <div id="textWholesaleOpt"></div>
+          </div>
+
+          <!-- KPI Cards -->
+          <section class="kpi-grid" aria-label="Ringkasan indikator utama">
+            <!-- KPI 1: Modal Minimum Lapangan -->
+            <article class="kpi-card hero">
+              <div class="kpi-top">
+                <span class="kpi-label">Modal Minimum Lapangan</span>
+                <span class="badge badge-navy-dark" id="badgeTotalPcs">1.050 pcs</span>
+              </div>
+              <div class="kpi-value mono" id="kpiModalBulat">Rp73.000.000</div>
+              <div class="kpi-sub">
+                <div>Teoretis Kontinu (Lagrange): <strong class="mono" id="kpiModalKontinu">Rp71.585.706</strong></div>
+                <div>HPP Rata-rata: <strong class="mono" id="kpiHppRata">Rp69.524 / pcs</strong></div>
+              </div>
+            </article>
+
+            <!-- KPI 2: Jam Jahit & Alokasi Hari -->
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Total Kebutuhan Jam Jahit</span>
+                <span class="badge badge-terra" id="badgeStatusJam">Lembur Aktif</span>
+              </div>
+              <div class="kpi-value mono" id="kpiTotalJam">625 jam</div>
+              <div class="cap-bar-track" aria-hidden="true">
+                <div class="cap-bar-fill overtime" id="barJam" style="width: 86.8%;"></div>
+              </div>
+              <div class="kpi-sub" id="kpiRincianHari">
+                <strong>47 hari kerja normal</strong> &amp; <strong>25 hari kerja lembur</strong>
+                <div class="field-hint" style="margin-top: 2px;">Setara rata-rata ~4 penjahit lembur per hari</div>
+              </div>
+            </article>
+
+            <!-- KPI 3: Kebutuhan Kain -->
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Kebutuhan Kain Rayon</span>
+                <span class="badge badge-sage" id="badgeTarifKain">Tarif Grosir</span>
+              </div>
+              <div class="kpi-value mono" id="kpiTotalMeter">1.875 m</div>
+              <div class="kpi-sub" id="kpiRincianKain">
+                <strong>13,67 gulung</strong> → dibulatkan menjadi <strong>14 gulung</strong>
+                <div class="field-hint" style="margin-top: 2px;">Sisa kain gulungan utuh: 45,24 m</div>
+              </div>
+            </article>
+          </section>
+
+          <!-- Continuous Lagrange & Marginal Cost Strip -->
+          <section class="lagrange-card" aria-label="Analisis Metode Pengali Lagrange">
+            <div class="lagrange-header">
+              <div>
+                <div class="lagrange-title">Model Kontinu: Interpolasi Polinomial Dua Variabel &amp; Pengali Lagrange</div>
+                <div class="field-hint" id="lagrangeRegimeNote">
+                  Berada pada rezim lembur &amp; tarif grosir (sebelum pembulatan gulung dan orang-hari).
+                </div>
+              </div>
+              <span class="formula-pill mono" id="formulaActiveW">
+                W(x,y) = 12.500x + 4.250.000y - 1.800.000
+              </span>
+            </div>
+            <div class="lagrange-metrics">
+              <div class="l-metric">
+                <div class="l-metric-label">Nilai Fungsi W(x, y)</div>
+                <div class="l-metric-val mono" id="valWxy">Rp64.110.706</div>
+                <div class="l-metric-sub" id="subWxy">Variabel kain + upah kontinu</div>
+              </div>
+              <div class="l-metric">
+                <div class="l-metric-label">Pengali Lagrange (λ₁ &amp; λ₂)</div>
+                <div class="l-metric-val mono" id="valLambdas">Rp12.500 | Rp30.986</div>
+                <div class="l-metric-sub" id="subLambdas">λ₁/jam &amp; λ₂/meter</div>
+              </div>
+              <div class="l-metric">
+                <div class="l-metric-label">Biaya Marjinal Reguler</div>
+                <div class="l-metric-val mono" id="valMcReg">≈ Rp59.229</div>
+                <div class="l-metric-sub">Tambahan +1 pcs Reguler</div>
+              </div>
+              <div class="l-metric">
+                <div class="l-metric-label">Biaya Marjinal Jumbo</div>
+                <div class="l-metric-val mono" id="valMcJum">≈ Rp77.305</div>
+                <div class="l-metric-sub">Tambahan +1 pcs Jumbo</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Weekly Budget Breakdown Table (RAB) -->
+          <section class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="step-badge">RAB</span>
+                <div>
+                  <h2 class="card-title">Rincian Anggaran Biaya Produksi Mingguan (Lapangan)</h2>
+                  <div class="field-hint">Alokasi diskrit bilangan bulat sesuai kondisi operasional konveksi</div>
+                </div>
+              </div>
+              <span class="field-hint mono" id="rabDiffGap">Selisih pembulatan: +Rp1.414.294</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Komponen Biaya</th>
+                    <th>Volume / Basis Perhitungan</th>
+                    <th class="num-col">Tarif Satuan</th>
+                    <th class="num-col">Subtotal (Rp)</th>
+                    <th class="num-col">Porsi (%)</th>
+                  </tr>
+                </thead>
+                <tbody id="rabTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Interactive Charts -->
+          <section class="charts-grid">
+            <!-- Chart 1: Cost Structure Donut -->
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Proporsi Struktur Biaya Produksi</h2>
+                  <div class="field-hint">Dominasi bahan kain rayon vs upah &amp; operasional</div>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="chart-box">
+                  <canvas id="chartCostDonut" aria-label="Grafik proporsi struktur biaya produksi"></canvas>
+                </div>
+              </div>
+            </article>
+
+            <!-- Chart 2: Shrinkage Sensitivity -->
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Simulasi Sensitivitas Susut Kain (0% – 10%)</h2>
+                  <div class="field-hint">Dampak persentase sisa potong terhadap gulung &amp; total modal</div>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="chart-box">
+                  <canvas id="chartSensitivity" aria-label="Grafik simulasi sensitivitas susut kain"></canvas>
+                </div>
+                <div class="edu-callout">
+                  <strong>Catatan Ekonomi Sirkular Konveksi:</strong> Setiap kenaikan susut kain memicu kebutuhan gulung
+                  tambahan. Mengolah kain perca menjadi <strong>celana boxer</strong> bernilai jual membantu menutup
+                  lonjakan biaya pembelian gulung kain pada skenario susut 2%–10%.
+                </div>
+              </div>
+            </article>
+          </section>
+        </div>
+
+        <!-- TAB 2: RESEARCH REFERENCE & 7 HISTORICAL BATCHES -->
+        <div class="tab-panel" id="panel-referensi">
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Landasan Pemodelan Matematika</h2>
+                <div class="field-hint">Interpolasi Polinomial Dua Variabel &amp; Optimasi Terkendala Pengali Lagrange</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="math-grid">
+                <div class="math-block">
+                  <h4>1. Fungsi Objektif Biaya W(x, y)</h4>
+                  <p style="font-size: 0.82rem; color: var(--slate-600);">
+                    Misalkan <strong>x</strong> adalah total jam kerja jahit (jam/minggu) dan <strong>y</strong> adalah
+                    kebutuhan kain (gulung/minggu). Pada area lembur (<em>x &gt; 576</em>) dan tarif grosir (<em>y ≥ 13</em>),
+                    interpolasi polinomial dua variabel menghasilkan persamaan linear bidang:
+                  </p>
+                  <div class="eq-box mono">
+                    W(x, y) = 12.500x + 4.250.000y - 1.800.000
+                  </div>
+                  <p style="font-size: 0.78rem; color: var(--slate-500);">
+                    Koefisien <code>12.500</code> berasal dari selisih tarif lembur terhadap normal
+                    <code>(Rp100.000 - Rp75.000) / 2 jam</code>. Konstanta <code>-1.800.000</code> menjaga kontinuitas
+                    pada batas normal <code>576 jam</code> (<code>72 × Rp75.000 = Rp5.400.000</code>).
+                  </p>
+                </div>
+
+                <div class="math-block">
+                  <h4>2. Fungsi Lagrange L(x, y, λ₁, λ₂)</h4>
+                  <p style="font-size: 0.82rem; color: var(--slate-600);">
+                    Kendala kebutuhan jam <code>g₁(x) = x - J<sub>butuh</sub> = 0</code> dan kendala kebutuhan kain
+                    <code>g₂(y) = 137,16y - M<sub>butuh</sub> = 0</code> disusun ke dalam fungsi Lagrange:
+                  </p>
+                  <div class="eq-box mono">
+                    L(x, y, λ₁, λ₂) = W(x, y) - λ₁(x - J<sub>butuh</sub>) - λ₂(137,16y - M<sub>butuh</sub>)
+                  </div>
+                  <p style="font-size: 0.78rem; color: var(--slate-500);">
+                    Dari kondisi stasioner <code>∂L/∂x = 0</code> dan <code>∂L/∂y = 0</code> diperoleh sensitivitas biaya:
+                    <strong>λ₁ = Rp12.500/jam</strong> dan <strong>λ₂ = 4.250.000 / 137,16 ≈ Rp30.986/meter</strong>.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 7 Kloter Validation Table -->
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Validasi Model: Perbandingan 7 Kloter Produksi (Basis Tanika Outfit)</h2>
+                <div class="field-hint">
+                  Klik salah satu kloter untuk memuat target produksinya langsung ke kalkulator (susut 0%)
+                </div>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Kloter</th>
+                    <th class="num-col">Reguler</th>
+                    <th class="num-col">Jumbo</th>
+                    <th class="num-col">Jam Jahit</th>
+                    <th class="num-col">Kain (Gulung)</th>
+                    <th class="num-col">Teoretis Kontinu</th>
+                    <th class="num-col">Modal Lapangan</th>
+                    <th class="num-col">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="kloterTableBody"></tbody>
+              </table>
+            </div>
+            <div class="card-body" style="padding-top: 0.85rem;">
+              <p class="field-hint">
+                <strong>Catatan Metodologi:</strong> Seluruh nilai pada tabel kloter dihitung langsung menggunakan fungsi
+                optimasi kontinu Lagrange dan pembulatan diskrit lapangan (dengan parameter default Tanika Outfit: 12 penjahit,
+                6 hari kerja, kain 137,16 m/gulung, eceran Rp4.500.000, grosir Rp4.250.000 min. 13 gulung). Kloter #4
+                merupakan titik acuan utama (450 Reguler &amp; 600 Jumbo = <strong>Rp73.000.000</strong>).
+              </p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <p class="footer-note">
+      Kalkulator Optimasi Produksi Konveksi • Pemodelan Matematika Interpolasi Polinomial Dua Variabel &amp; Metode Pengali Lagrange
+    </p>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // Default research parameters (Tanika Outfit)
+      const DEFAULTS = {
+        reguler: 450,
+        jumbo: 600,
+        susut: 0,
+        penjahit: 12,
+        hari: 6,
+        jamNormal: 8,
+        jamLembur: 2,
+        jahitReg: 2.0,
+        jahitJum: 1.5,
+        kainReg: 1.5,
+        kainJum: 2.0,
+        meterGulung: 137.16,
+        minGrosir: 13,
+        hargaEcer: 4500000,
+        hargaGrosir: 4250000,
+        upahNormal: 75000,
+        upahLembur: 100000,
+        aksReg: 6500,
+        aksJum: 7000,
+        biayaTetap: 350000
+      };
+
+      const PRESETS = {
+        default: { reguler: 450, jumbo: 600, susut: 0 },
+        normal: { reguler: 432, jumbo: 480, susut: 0 }, // 216 + 320 = 536 jam (di bawah 576 jam normal)
+        max: { reguler: 600, jumbo: 630, susut: 0 },    // 300 + 420 = 720 jam (tepat kapasitas maksimal)
+        retail: { reguler: 250, jumbo: 350, susut: 0 }  // Skala eceran (<13 gulung)
+      };
+
+      // 7 Validation Batches anchored around Tanika Outfit operating regimes
+      const VALIDATION_KLOTERS = [
+        { nama: "Kloter 1 (Skala Awal / Eceran)", reg: 250, jum: 350, note: "Jam normal, tarif eceran" },
+        { nama: "Kloter 2 (Menengah Normal)", reg: 350, jum: 450, note: "Jam normal, tepat di bawah grosir" },
+        { nama: "Kloter 3 (Transisi Grosir)", reg: 420, jum: 510, note: "Batas lembur ringan & grosir" },
+        { nama: "Kloter 4 (Acuan Penelitian)", reg: 450, jum: 600, note: "Target utama studi kasus (Rp73 jt)", isPrimary: true },
+        { nama: "Kloter 5 (Permintaan Tinggi)", reg: 500, jum: 620, note: "Lembur moderat & tarif grosir" },
+        { nama: "Kloter 6 (Mendekati Puncak)", reg: 560, jum: 640, note: "Mendekati kapasitas 720 jam" },
+        { nama: "Kloter 7 (Kapasitas Maksimal)", reg: 600, jum: 630, note: "Tepat 720 jam/minggu" }
+      ];
+
+      // DOM elements cache
+      const el = {
+        inpReguler: document.getElementById("inpReguler"),
+        inpJumbo: document.getElementById("inpJumbo"),
+        inpSusutRange: document.getElementById("inpSusutRange"),
+        inpSusutNum: document.getElementById("inpSusutNum"),
+        hintReguler: document.getElementById("hintReguler"),
+        hintJumbo: document.getElementById("hintJumbo"),
+        hintSusutMeter: document.getElementById("hintSusutMeter"),
+
+        pPenjahit: document.getElementById("pPenjahit"),
+        pHari: document.getElementById("pHari"),
+        pJamNormal: document.getElementById("pJamNormal"),
+        pJamLembur: document.getElementById("pJamLembur"),
+        pJahitReg: document.getElementById("pJahitReg"),
+        pJahitJum: document.getElementById("pJahitJum"),
+        pKainReg: document.getElementById("pKainReg"),
+        pKainJum: document.getElementById("pKainJum"),
+        pMeterGulung: document.getElementById("pMeterGulung"),
+        pMinGrosir: document.getElementById("pMinGrosir"),
+        pHargaEcer: document.getElementById("pHargaEcer"),
+        pHargaGrosir: document.getElementById("pHargaGrosir"),
+        pUpahNormal: document.getElementById("pUpahNormal"),
+        pUpahLembur: document.getElementById("pUpahLembur"),
+        pAksReg: document.getElementById("pAksReg"),
+        pAksJum: document.getElementById("pAksJum"),
+        pBiayaTetap: document.getElementById("pBiayaTetap"),
+
+        lblCapNormal: document.getElementById("lblCapNormal"),
+        lblCapMax: document.getElementById("lblCapMax"),
+        lblOrangHari: document.getElementById("lblOrangHari"),
+
+        bannerOverCap: document.getElementById("bannerOverCap"),
+        textOverCap: document.getElementById("textOverCap"),
+        bannerWholesaleOpt: document.getElementById("bannerWholesaleOpt"),
+        textWholesaleOpt: document.getElementById("textWholesaleOpt"),
+
+        badgeTotalPcs: document.getElementById("badgeTotalPcs"),
+        kpiModalBulat: document.getElementById("kpiModalBulat"),
+        kpiModalKontinu: document.getElementById("kpiModalKontinu"),
+        kpiHppRata: document.getElementById("kpiHppRata"),
+
+        badgeStatusJam: document.getElementById("badgeStatusJam"),
+        kpiTotalJam: document.getElementById("kpiTotalJam"),
+        barJam: document.getElementById("barJam"),
+        kpiRincianHari: document.getElementById("kpiRincianHari"),
+
+        badgeTarifKain: document.getElementById("badgeTarifKain"),
+        kpiTotalMeter: document.getElementById("kpiTotalMeter"),
+        kpiRincianKain: document.getElementById("kpiRincianKain"),
+
+        lagrangeRegimeNote: document.getElementById("lagrangeRegimeNote"),
+        formulaActiveW: document.getElementById("formulaActiveW"),
+        valWxy: document.getElementById("valWxy"),
+        subWxy: document.getElementById("subWxy"),
+        valLambdas: document.getElementById("valLambdas"),
+        subLambdas: document.getElementById("subLambdas"),
+        valMcReg: document.getElementById("valMcReg"),
+        valMcJum: document.getElementById("valMcJum"),
+
+        rabDiffGap: document.getElementById("rabDiffGap"),
+        rabTableBody: document.getElementById("rabTableBody"),
+        kloterTableBody: document.getElementById("kloterTableBody"),
+
+        accordionParams: document.getElementById("accordionParams"),
+        btnToggleParams: document.getElementById("btnToggleParams"),
+        btnResetAll: document.getElementById("btnResetAll")
+      };
+
+      let donutChart = null;
+      let sensitivityChart = null;
+
+      // Indonesian Number & Rupiah Formatting
+      function fmtInt(num) {
+        return Math.round(num).toLocaleString("id-ID");
+      }
+
+      function fmtDec(num, maxDigits = 2) {
+        return Number(num).toLocaleString("id-ID", {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: maxDigits
+        });
+      }
+
+      function fmtRp(num) {
+        const rounded = Math.round(num);
+        const sign = rounded < 0 ? "-" : "";
+        return sign + "Rp" + Math.abs(rounded).toLocaleString("id-ID");
+      }
+
+      function readNum(input, fallback = 0, min = 0) {
+        const v = parseFloat(input.value);
+        if (!Number.isFinite(v)) return fallback;
+        return Math.max(min, v);
+      }
+
+      function getParams() {
+        return {
+          reguler: readNum(el.inpReguler, 0, 0),
+          jumbo: readNum(el.inpJumbo, 0, 0),
+          susut: Math.min(20, readNum(el.inpSusutNum, 0, 0)),
+          penjahit: Math.max(1, Math.round(readNum(el.pPenjahit, DEFAULTS.penjahit, 1))),
+          hari: Math.max(1, Math.round(readNum(el.pHari, DEFAULTS.hari, 1))),
+          jamNormal: Math.max(0.5, readNum(el.pJamNormal, DEFAULTS.jamNormal, 0.5)),
+          jamLembur: Math.max(0.5, readNum(el.pJamLembur, DEFAULTS.jamLembur, 0.5)),
+          jahitReg: Math.max(0.1, readNum(el.pJahitReg, DEFAULTS.jahitReg, 0.1)),
+          jahitJum: Math.max(0.1, readNum(el.pJahitJum, DEFAULTS.jahitJum, 0.1)),
+          kainReg: Math.max(0.1, readNum(el.pKainReg, DEFAULTS.kainReg, 0.1)),
+          kainJum: Math.max(0.1, readNum(el.pKainJum, DEFAULTS.kainJum, 0.1)),
+          meterGulung: Math.max(1, readNum(el.pMeterGulung, DEFAULTS.meterGulung, 1)),
+          minGrosir: Math.max(1, Math.round(readNum(el.pMinGrosir, DEFAULTS.minGrosir, 1))),
+          hargaEcer: readNum(el.pHargaEcer, DEFAULTS.hargaEcer, 0),
+          hargaGrosir: readNum(el.pHargaGrosir, DEFAULTS.hargaGrosir, 0),
+          upahNormal: readNum(el.pUpahNormal, DEFAULTS.upahNormal, 0),
+          upahLembur: readNum(el.pUpahLembur, DEFAULTS.upahLembur, 0),
+          aksReg: readNum(el.pAksReg, DEFAULTS.aksReg, 0),
+          aksJum: readNum(el.pAksJum, DEFAULTS.aksJum, 0),
+          biayaTetap: readNum(el.pBiayaTetap, DEFAULTS.biayaTetap, 0)
+        };
+      }
+
+      /**
+       * Core Optimization Engine (Discrete Field Model + Continuous Lagrange Model)
+       */
+      function optimizeProduction(p) {
+        // 1. Kebutuhan Jam & Kain
+        const jamReg = p.reguler / p.jahitReg;
+        const jamJum = p.jumbo / p.jahitJum;
+        const jamDibutuhkan = jamReg + jamJum;
+
+        const meterDasar = p.reguler * p.kainReg + p.jumbo * p.kainJum;
+        const faktorSusut = 1 + p.susut / 100;
+        const meterSusut = meterDasar * (p.susut / 100);
+        const meterDibutuhkan = meterDasar * faktorSusut;
+        const gulungTeoretis = meterDibutuhkan / p.meterGulung;
+
+        // 2. Alokasi Hari Kerja Normal & Lembur (Diskrit/Lapangan)
+        const totalOrangHari = p.penjahit * p.hari;
+        const kapasitasNormal = totalOrangHari * p.jamNormal;
+        const kapasitasMaks = totalOrangHari * (p.jamNormal + p.jamLembur);
+
+        let hariLembur = 0;
+        let hariNormal = 0;
+        let jamLemburTotal = 0;
+        let overCapacity = false;
+
+        if (jamDibutuhkan <= 1e-9) {
+          hariLembur = 0;
+          hariNormal = 0;
+        } else if (jamDibutuhkan <= kapasitasNormal + 1e-9) {
+          hariLembur = 0;
+          hariNormal = Math.ceil(jamDibutuhkan / p.jamNormal - 1e-9);
+        } else {
+          jamLemburTotal = jamDibutuhkan - kapasitasNormal;
+          hariLembur = Math.ceil(jamLemburTotal / p.jamLembur - 1e-9);
+          overCapacity = hariLembur > totalOrangHari || jamDibutuhkan > kapasitasMaks + 1e-9;
+          hariNormal = Math.max(0, totalOrangHari - hariLembur);
+        }
+
+        // 3. Optimasi Pembelian Kain (Eceran vs Grosir)
+        const biayaKainFn = (y) => (y >= p.minGrosir ? y * p.hargaGrosir : y * p.hargaEcer);
+        const gulungButuh = meterDibutuhkan <= 1e-9 ? 0 : Math.ceil(gulungTeoretis - 1e-9);
+
+        let yOpt = gulungButuh;
+        let saranGrosir = false;
+        let penghematanGrosir = 0;
+
+        if (gulungButuh > 0 && gulungButuh < p.minGrosir) {
+          const biayaEcerButuh = biayaKainFn(gulungButuh);
+          const gulungGrosirMin = Math.max(gulungButuh, p.minGrosir);
+          const biayaGrosirMin = biayaKainFn(gulungGrosirMin);
+          if (biayaGrosirMin <= biayaEcerButuh) {
+            yOpt = gulungGrosirMin;
+            saranGrosir = true;
+            penghematanGrosir = biayaEcerButuh - biayaGrosirMin;
+          }
+        }
+
+        const isGrosir = yOpt >= p.minGrosir && yOpt > 0;
+        const tarifKainDipakai = isGrosir ? p.hargaGrosir : p.hargaEcer;
+        const sisaKainMeter = Math.max(0, yOpt * p.meterGulung - meterDibutuhkan);
+
+        // 4. Kalkulasi Biaya Total (Lapangan / Bulat)
+        const biayaKainTotal = biayaKainFn(yOpt);
+        const biayaUpahNormal = hariNormal * p.upahNormal;
+        const biayaUpahLembur = hariLembur * p.upahLembur;
+        const biayaUpahTotal = biayaUpahNormal + biayaUpahLembur;
+        const biayaAksesoris = p.reguler * p.aksReg + p.jumbo * p.aksJum;
+        const biayaAksesorisTetap = biayaAksesoris + p.biayaTetap;
+        const totalModalMinimum = biayaKainTotal + biayaUpahTotal + biayaAksesorisTetap;
+
+        // 5. Perhitungan Teoretis Kontinu (Lagrange & Interpolasi)
+        const isOvertimeRegime = jamDibutuhkan > kapasitasNormal + 1e-9;
+        let lambda1, upahIntercept, upahKontinu;
+
+        if (isOvertimeRegime) {
+          lambda1 = (p.upahLembur - p.upahNormal) / p.jamLembur;
+          upahIntercept = totalOrangHari * p.upahNormal - lambda1 * kapasitasNormal;
+          upahKontinu = lambda1 * jamDibutuhkan + upahIntercept;
+        } else {
+          lambda1 = p.upahNormal / p.jamNormal;
+          upahIntercept = 0;
+          upahKontinu = lambda1 * jamDibutuhkan;
+        }
+
+        const isWholesaleCont = gulungTeoretis >= p.minGrosir - 1e-9 || isGrosir;
+        const hargaKainCont = isWholesaleCont ? p.hargaGrosir : p.hargaEcer;
+        const lambda2 = hargaKainCont / p.meterGulung;
+        const kainKontinu = hargaKainCont * gulungTeoretis;
+
+        const Wxy = upahKontinu + kainKontinu;
+        const totalKontinu = Wxy + biayaAksesorisTetap;
+
+        // Marginal cost per +1 piece (including shrinkage factor)
+        const mcReg = (1 / p.jahitReg) * lambda1 + p.kainReg * faktorSusut * lambda2 + p.aksReg;
+        const mcJum = (1 / p.jahitJum) * lambda1 + p.kainJum * faktorSusut * lambda2 + p.aksJum;
+
+        return {
+          jamReg,
+          jamJum,
+          jamDibutuhkan,
+          meterDasar,
+          meterSusut,
+          meterDibutuhkan,
+          gulungTeoretis,
+          totalOrangHari,
+          kapasitasNormal,
+          kapasitasMaks,
+          hariLembur,
+          hariNormal,
+          overCapacity,
+          gulungButuh,
+          yOpt,
+          isGrosir,
+          tarifKainDipakai,
+          saranGrosir,
+          penghematanGrosir,
+          sisaKainMeter,
+          biayaKainTotal,
+          biayaUpahNormal,
+          biayaUpahLembur,
+          biayaUpahTotal,
+          biayaAksesoris,
+          biayaAksesorisTetap,
+          totalModalMinimum,
+          isOvertimeRegime,
+          isWholesaleCont,
+          lambda1,
+          lambda2,
+          upahIntercept,
+          hargaKainCont,
+          Wxy,
+          totalKontinu,
+          mcReg,
+          mcJum
+        };
+      }
+
+      function buildFormulaString(res) {
+        const l1Str = fmtInt(res.lambda1);
+        const hStr = fmtInt(res.hargaKainCont);
+        if (Math.abs(res.upahIntercept) < 1) {
+          return `W(x,y) = ${l1Str}x + ${hStr}y`;
+        }
+        const sign = res.upahIntercept < 0 ? "-" : "+";
+        return `W(x,y) = ${l1Str}x + ${hStr}y ${sign} ${fmtInt(Math.abs(res.upahIntercept))}`;
+      }
+
+      function renderAll() {
+        const p = getParams();
+        const res = optimizeProduction(p);
+
+        // Input side hints
+        el.hintReguler.textContent = `${fmtDec(res.jamReg, 1)} jam • ${fmtDec(p.reguler * p.kainReg, 1)} m`;
+        el.hintJumbo.textContent = `${fmtDec(res.jamJum, 1)} jam • ${fmtDec(p.jumbo * p.kainJum, 1)} m`;
+        el.hintSusutMeter.textContent = `+${fmtDec(res.meterSusut, 1)} m kain`;
+
+        el.lblCapNormal.textContent = `${fmtInt(res.kapasitasNormal)} jam`;
+        el.lblCapMax.textContent = `${fmtInt(res.kapasitasMaks)} jam`;
+        el.lblOrangHari.textContent = `${fmtInt(res.totalOrangHari)} orang-hari`;
+
+        // Warning / Notification Banners
+        if (res.overCapacity) {
+          const defisitJam = res.jamDibutuhkan - res.kapasitasMaks;
+          el.bannerOverCap.classList.remove("hidden");
+          el.textOverCap.innerHTML =
+            `<strong>Peringatan: Target melebihi kapasitas maksimal produksi (${fmtInt(res.kapasitasMaks)} jam/minggu)!</strong> ` +
+            `Dibutuhkan <strong>${fmtDec(res.jamDibutuhkan, 1)} jam</strong> (surplus beban +${fmtDec(defisitJam, 1)} jam di atas batas lembur). ` +
+            `Pertimbangkan menambah penjahit atau membagi produksi ke kloter berikutnya.`;
+        } else {
+          el.bannerOverCap.classList.add("hidden");
+        }
+
+        if (res.saranGrosir) {
+          el.bannerWholesaleOpt.classList.remove("hidden");
+          const biayaEcer = res.gulungButuh * p.hargaEcer;
+          const teksHemat =
+            res.penghematanGrosir > 0
+              ? `lebih hemat <strong>${fmtRp(res.penghematanGrosir)}</strong>`
+              : `biaya sama namun memperoleh bonus kain ekstra`;
+          el.textWholesaleOpt.innerHTML =
+            `<strong>Optimasi Grosir Otomatis:</strong> Kebutuhan riil hanya <strong>${res.gulungButuh} gulung</strong> ` +
+            `(tarif eceran ${fmtRp(biayaEcer)}), namun sistem otomatis memilih <strong>${res.yOpt} gulung</strong> ` +
+            `(tarif grosir ${fmtRp(res.biayaKainTotal)}) karena ${teksHemat}!`;
+        } else {
+          el.bannerWholesaleOpt.classList.add("hidden");
+        }
+
+        // KPI 1: Modal Minimum
+        const totalPcs = p.reguler + p.jumbo;
+        const hppRata = totalPcs > 0 ? res.totalModalMinimum / totalPcs : 0;
+        el.badgeTotalPcs.textContent = `${fmtInt(totalPcs)} pcs`;
+        el.kpiModalBulat.textContent = fmtRp(res.totalModalMinimum);
+        el.kpiModalKontinu.textContent = fmtRp(res.totalKontinu);
+        el.kpiHppRata.textContent = totalPcs > 0 ? `${fmtRp(hppRata)} / pcs` : "-";
+
+        // KPI 2: Hours & Days
+        el.kpiTotalJam.textContent = `${fmtDec(res.jamDibutuhkan, 1)} jam`;
+        const pctBar = res.kapasitasMaks > 0 ? Math.min(100, (res.jamDibutuhkan / res.kapasitasMaks) * 100) : 0;
+        el.barJam.style.width = `${pctBar.toFixed(1)}%`;
+        el.barJam.classList.remove("overtime", "overcap");
+
+        if (res.overCapacity) {
+          el.barJam.classList.add("overcap");
+          el.badgeStatusJam.className = "badge badge-red";
+          el.badgeStatusJam.textContent = "Melebihi Kapasitas";
+        } else if (res.hariLembur > 0) {
+          el.barJam.classList.add("overtime");
+          el.badgeStatusJam.className = "badge badge-terra";
+          el.badgeStatusJam.textContent = "Lembur Aktif";
+        } else {
+          el.badgeStatusJam.className = "badge badge-sage";
+          el.badgeStatusJam.textContent = "Jam Normal";
+        }
+
+        const avgLemburPerHari = res.hariLembur / p.hari;
+        const lemburNote =
+          res.hariLembur > 0
+            ? `Setara rata-rata ~${fmtInt(Math.round(avgLemburPerHari))} penjahit lembur per hari (${fmtDec(avgLemburPerHari, 1)}/hari)`
+            : `Semua target selesai dalam jam kerja reguler (${fmtInt(res.kapasitasNormal)} jam)`;
+
+        el.kpiRincianHari.innerHTML =
+          `<strong>${fmtInt(res.hariNormal)} hari kerja normal</strong> &amp; <strong>${fmtInt(res.hariLembur)} hari kerja lembur</strong>` +
+          `<div class="field-hint" style="margin-top:2px;">${lemburNote}</div>`;
+
+        // KPI 3: Fabric
+        el.kpiTotalMeter.textContent = `${fmtDec(res.meterDibutuhkan, 1)} m`;
+        if (res.yOpt === 0) {
+          el.badgeTarifKain.className = "badge badge-sage";
+          el.badgeTarifKain.textContent = "Tanpa Kain";
+        } else if (res.isGrosir) {
+          el.badgeTarifKain.className = "badge badge-sage";
+          el.badgeTarifKain.textContent = "Tarif Grosir";
+        } else {
+          el.badgeTarifKain.className = "badge badge-terra";
+          el.badgeTarifKain.textContent = "Tarif Eceran";
+        }
+
+        el.kpiRincianKain.innerHTML =
+          `<strong>${fmtDec(res.gulungTeoretis, 2)} gulung</strong> → dibulatkan menjadi <strong>${fmtInt(res.yOpt)} gulung</strong>` +
+          `<div class="field-hint" style="margin-top:2px;">Sisa kain gulungan utuh: ${fmtDec(res.sisaKainMeter, 2)} m</div>`;
+
+        // Continuous Lagrange Card
+        const regimeTxt =
+          (res.isOvertimeRegime ? "Rezim Lembur" : "Rezim Normal") +
+          " &amp; " +
+          (res.isWholesaleCont ? "Tarif Grosir" : "Tarif Eceran");
+        el.lagrangeRegimeNote.innerHTML = `Status aktif: <strong>${regimeTxt}</strong> (sebelum pembulatan gulung utuh &amp; hari kerja).`;
+        el.formulaActiveW.textContent = buildFormulaString(res);
+        el.valWxy.textContent = fmtRp(res.Wxy);
+        el.subWxy.textContent = `x=${fmtDec(res.jamDibutuhkan, 1)} jam, y=${fmtDec(res.gulungTeoretis, 2)} glg`;
+        el.valLambdas.textContent = `${fmtRp(res.lambda1)} | ${fmtRp(res.lambda2)}`;
+        el.subLambdas.textContent = "λ₁/jam & λ₂/meter";
+        el.valMcReg.textContent = `≈ ${fmtRp(res.mcReg)}`;
+        el.valMcJum.textContent = `≈ ${fmtRp(res.mcJum)}`;
+
+        // RAB Table
+        const gap = res.totalModalMinimum - res.totalKontinu;
+        el.rabDiffGap.textContent = `Selisih pembulatan lapangan vs kontinu: ${gap >= 0 ? "+" : ""}${fmtRp(gap)}`;
+
+        const pct = (val) => (res.totalModalMinimum > 0 ? (val / res.totalModalMinimum) * 100 : 0);
+        const rows = [
+          {
+            name: `Bahan Kain Rayon (${res.isGrosir ? "Tarif Grosir" : res.yOpt === 0 ? "-" : "Tarif Eceran"})`,
+            vol: `${fmtInt(res.yOpt)} gulung (${fmtDec(res.yOpt * p.meterGulung, 1)} m)`,
+            unit: res.yOpt > 0 ? fmtRp(res.tarifKainDipakai) : "Rp0",
+            sub: res.biayaKainTotal,
+            color: "#2d6a56"
+          },
+          {
+            name: "Upah Penjahit (Hari Normal)",
+            vol: `${fmtInt(res.hariNormal)} orang-hari`,
+            unit: fmtRp(p.upahNormal),
+            sub: res.biayaUpahNormal,
+            color: "#1e3150"
+          },
+          {
+            name: "Upah Penjahit (Hari Lembur)",
+            vol: `${fmtInt(res.hariLembur)} orang-hari`,
+            unit: fmtRp(p.upahLembur),
+            sub: res.biayaUpahLembur,
+            color: "#c8593b"
+          },
+          {
+            name: "Aksesoris &amp; Kemasan",
+            vol: `${fmtInt(p.reguler)} Reg + ${fmtInt(p.jumbo)} Jum`,
+            unit: `${fmtRp(p.aksReg)} / ${fmtRp(p.aksJum)}`,
+            sub: res.biayaAksesoris,
+            color: "#5b7c99"
+          },
+          {
+            name: "Biaya Tetap Mingguan",
+            vol: "1 minggu operasional",
+            unit: fmtRp(p.biayaTetap),
+            sub: p.biayaTetap,
+            color: "#8b98a8"
+          }
+        ];
+
+        el.rabTableBody.innerHTML =
+          rows
+            .map((r) => {
+              const pShare = pct(r.sub);
+              return `
+                <tr>
+                  <td><strong>${r.name}</strong></td>
+                  <td class="mono">${r.vol}</td>
+                  <td class="num-col mono">${r.unit}</td>
+                  <td class="num-col mono"><strong>${fmtRp(r.sub)}</strong></td>
+                  <td class="num-col">
+                    <div class="share-bar-wrap">
+                      <div class="share-track"><div class="share-fill" style="width:${pShare.toFixed(1)}%;background:${r.color};"></div></div>
+                      <span class="mono" style="min-width:46px;">${fmtDec(pShare, 1)}%</span>
+                    </div>
+                  </td>
+                </tr>`;
+            })
+            .join("") +
+          `
+            <tr class="total-row">
+              <td colspan="3">TOTAL MODAL MINIMUM PRODUKSI (LAPANGAN)</td>
+              <td class="num-col mono">${fmtRp(res.totalModalMinimum)}</td>
+              <td class="num-col mono">100,0%</td>
+            </tr>`;
+
+        // Render Charts & Validation Table
+        renderCharts(p, res);
+        renderKloterTable(p);
+      }
+
+      function renderCharts(p, res) {
+        const susutLevels = [0, 2, 5, 10];
+        const simResults = susutLevels.map((s) => optimizeProduction({ ...p, susut: s }));
+
+        const donutData = [res.biayaKainTotal, res.biayaUpahTotal, res.biayaAksesorisTetap];
+        const donutLabels = ["Kain Rayon", "Upah Jahit (Normal + Lembur)", "Aksesoris & Biaya Tetap"];
+
+        const barRolls = simResults.map((r) => r.yOpt);
+        const lineCosts = simResults.map((r) => r.totalModalMinimum);
+        const sensLabels = susutLevels.map((s) => `${s}% Susut`);
+
+        if (typeof window.Chart !== "undefined") {
+          renderChartJs(donutLabels, donutData, sensLabels, barRolls, lineCosts);
+        } else {
+          renderFallbackCanvasCharts(donutLabels, donutData, sensLabels, barRolls, lineCosts);
+        }
+      }
+
+      function renderChartJs(donutLabels, donutData, sensLabels, barRolls, lineCosts) {
+        const ctxDonut = document.getElementById("chartCostDonut").getContext("2d");
+        const ctxSens = document.getElementById("chartSensitivity").getContext("2d");
+
+        if (donutChart) {
+          donutChart.data.datasets[0].data = donutData;
+          donutChart.update("none");
+        } else {
+          donutChart = new window.Chart(ctxDonut, {
+            type: "doughnut",
+            data: {
+              labels: donutLabels,
+              datasets: [
+                {
+                  data: donutData,
+                  backgroundColor: ["#2d6a56", "#1e3150", "#c8593b"],
+                  borderColor: "#ffffff",
+                  borderWidth: 3,
+                  hoverOffset: 6
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: "64%",
+              plugins: {
+                legend: {
+                  position: "bottom",
+                  labels: {
+                    usePointStyle: true,
+                    padding: 14,
+                    font: { family: "Plus Jakarta Sans", size: 12, weight: "600" }
+                  }
+                },
+                tooltip: {
+                  callbacks: {
+                    label: function (ctx) {
+                      const val = ctx.parsed || 0;
+                      const sum = ctx.dataset.data.reduce((a, b) => a + b, 0) || 1;
+                      const p = ((val / sum) * 100).toFixed(1).replace(".", ",");
+                      return ` ${ctx.label}: ${fmtRp(val)} (${p}%)`;
+                    }
+                  }
+                }
+              }
+            }
+          });
+        }
+
+        if (sensitivityChart) {
+          sensitivityChart.data.labels = sensLabels;
+          sensitivityChart.data.datasets[0].data = lineCosts;
+          sensitivityChart.data.datasets[1].data = barRolls;
+          sensitivityChart.update("none");
+        } else {
+          sensitivityChart = new window.Chart(ctxSens, {
+            data: {
+              labels: sensLabels,
+              datasets: [
+                {
+                  type: "line",
+                  label: "Total Modal (Rp)",
+                  data: lineCosts,
+                  yAxisID: "yCost",
+                  borderColor: "#c8593b",
+                  backgroundColor: "#c8593b",
+                  borderWidth: 2.5,
+                  pointRadius: 5,
+                  pointBackgroundColor: "#ffffff",
+                  pointBorderWidth: 2.5,
+                  tension: 0.2,
+                  order: 1
+                },
+                {
+                  type: "bar",
+                  label: "Kebutuhan Kain (Gulung)",
+                  data: barRolls,
+                  yAxisID: "yRolls",
+                  backgroundColor: "rgba(45, 106, 86, 0.78)",
+                  borderColor: "#225444",
+                  borderWidth: 1,
+                  borderRadius: 6,
+                  barPercentage: 0.52,
+                  order: 2
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: "index", intersect: false },
+              plugins: {
+                legend: {
+                  position: "bottom",
+                  labels: {
+                    usePointStyle: true,
+                    padding: 14,
+                    font: { family: "Plus Jakarta Sans", size: 12, weight: "600" }
+                  }
+                },
+                tooltip: {
+                  callbacks: {
+                    label: function (ctx) {
+                      if (ctx.dataset.yAxisID === "yCost") {
+                        return ` Total Biaya: ${fmtRp(ctx.parsed.y)}`;
+                      }
+                      return ` Kain Dibeli: ${fmtInt(ctx.parsed.y)} gulung`;
+                    }
+                  }
+                }
+              },
+              scales: {
+                yRolls: {
+                  type: "linear",
+                  position: "left",
+                  beginAtZero: true,
+                  suggestedMax: Math.max(...barRolls, 10) + 2,
+                  title: { display: true, text: "Gulung Kain", font: { size: 11, weight: "700" } },
+                  ticks: { precision: 0 }
+                },
+                yCost: {
+                  type: "linear",
+                  position: "right",
+                  grid: { drawOnChartArea: false },
+                  title: { display: true, text: "Biaya (Juta Rp)", font: { size: 11, weight: "700" } },
+                  ticks: {
+                    callback: (v) => "Rp" + (v / 1000000).toFixed(1).replace(".", ",") + " jt"
+                  }
+                }
+              }
+            }
+          });
+        }
+      }
+
+      // Offline fallback if CDN Chart.js is unreachable
+      function renderFallbackCanvasCharts(donutLabels, donutData, sensLabels, barRolls, lineCosts) {
+        const c1 = document.getElementById("chartCostDonut");
+        const c2 = document.getElementById("chartSensitivity");
+        if (!c1 || !c2) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        [c1, c2].forEach((c) => {
+          const rect = c.parentElement.getBoundingClientRect();
+          c.width = rect.width * dpr;
+          c.height = rect.height * dpr;
+        });
+
+        // Fallback Donut
+        const ctx1 = c1.getContext("2d");
+        ctx1.scale(dpr, dpr);
+        const w1 = c1.width / dpr;
+        const h1 = c1.height / dpr;
+        ctx1.clearRect(0, 0, w1, h1);
+        const sum = donutData.reduce((a, b) => a + b, 0) || 1;
+        const colors = ["#2d6a56", "#1e3150", "#c8593b"];
+        let angle = -Math.PI / 2;
+        const cx = w1 / 2;
+        const cy = h1 / 2 - 22;
+        const r = Math.min(w1, h1) * 0.31;
+        donutData.forEach((v, i) => {
+          const slice = (v / sum) * Math.PI * 2;
+          ctx1.beginPath();
+          ctx1.moveTo(cx, cy);
+          ctx1.arc(cx, cy, r, angle, angle + slice);
+          ctx1.closePath();
+          ctx1.fillStyle = colors[i];
+          ctx1.fill();
+          angle += slice;
+        });
+        ctx1.beginPath();
+        ctx1.arc(cx, cy, r * 0.62, 0, Math.PI * 2);
+        ctx1.fillStyle = "#ffffff";
+        ctx1.fill();
+        ctx1.font = "600 11px Plus Jakarta Sans, sans-serif";
+        donutLabels.forEach((lbl, i) => {
+          const y = h1 - 44 + i * 15;
+          ctx1.fillStyle = colors[i];
+          ctx1.fillRect(16, y - 9, 10, 10);
+          ctx1.fillStyle = "#152238";
+          ctx1.fillText(`${lbl}: ${((donutData[i] / sum) * 100).toFixed(1)}%`, 32, y);
+        });
+
+        // Fallback Sensitivity Bar
+        const ctx2 = c2.getContext("2d");
+        ctx2.scale(dpr, dpr);
+        const w2 = c2.width / dpr;
+        const h2 = c2.height / dpr;
+        ctx2.clearRect(0, 0, w2, h2);
+        const maxCost = Math.max(...lineCosts, 1);
+        const padL = 54, padB = 34, padT = 24, padR = 20;
+        const plotW = w2 - padL - padR;
+        const plotH = h2 - padT - padB;
+        sensLabels.forEach((lbl, i) => {
+          const x = padL + (i + 0.2) * (plotW / sensLabels.length);
+          const bw = (plotW / sensLabels.length) * 0.55;
+          const bh = (lineCosts[i] / maxCost) * plotH * 0.9;
+          const y = padT + plotH - bh;
+          ctx2.fillStyle = "#2d6a56";
+          ctx2.fillRect(x, y, bw, bh);
+          ctx2.fillStyle = "#152238";
+          ctx2.font = "600 10px JetBrains Mono, monospace";
+          ctx2.fillText(`${barRolls[i]} glg`, x, y - 6);
+          ctx2.fillText(lbl, x, h2 - 12);
+        });
+      }
+
+      function renderKloterTable(currentParams) {
+        el.kloterTableBody.innerHTML = VALIDATION_KLOTERS.map((k) => {
+          const sim = optimizeProduction({ ...currentParams, reguler: k.reg, jumbo: k.jum, susut: 0 });
+          const cls = k.isPrimary ? "kloter-row highlight-kloter" : "kloter-row";
+          return `
+            <tr class="${cls}" data-reg="${k.reg}" data-jum="${k.jum}">
+              <td>
+                <div>${k.nama}</div>
+                <div class="field-hint">${k.note}</div>
+              </td>
+              <td class="num-col mono">${fmtInt(k.reg)} pcs</td>
+              <td class="num-col mono">${fmtInt(k.jum)} pcs</td>
+              <td class="num-col mono">${fmtDec(sim.jamDibutuhkan, 1)} jam</td>
+              <td class="num-col mono">${fmtDec(sim.gulungTeoretis, 2)} → <strong>${fmtInt(sim.yOpt)} glg</strong></td>
+              <td class="num-col mono">${fmtRp(sim.totalKontinu)}</td>
+              <td class="num-col mono"><strong>${fmtRp(sim.totalModalMinimum)}</strong></td>
+              <td class="num-col">
+                <button type="button" class="btn-load-kloter" data-reg="${k.reg}" data-jum="${k.jum}">Muat</button>
+              </td>
+            </tr>`;
+        }).join("");
+      }
+
+      function setPresetActive(key) {
+        document.querySelectorAll(".preset-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.preset === key);
+        });
+      }
+
+      function clearPresetActive() {
+        document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
+      }
+
+      function resetAllToDefaults() {
+        el.inpReguler.value = DEFAULTS.reguler;
+        el.inpJumbo.value = DEFAULTS.jumbo;
+        el.inpSusutRange.value = DEFAULTS.susut;
+        el.inpSusutNum.value = DEFAULTS.susut;
+
+        el.pPenjahit.value = DEFAULTS.penjahit;
+        el.pHari.value = DEFAULTS.hari;
+        el.pJamNormal.value = DEFAULTS.jamNormal;
+        el.pJamLembur.value = DEFAULTS.jamLembur;
+        el.pJahitReg.value = DEFAULTS.jahitReg;
+        el.pJahitJum.value = DEFAULTS.jahitJum;
+        el.pKainReg.value = DEFAULTS.kainReg;
+        el.pKainJum.value = DEFAULTS.kainJum;
+        el.pMeterGulung.value = DEFAULTS.meterGulung;
+        el.pMinGrosir.value = DEFAULTS.minGrosir;
+        el.pHargaEcer.value = DEFAULTS.hargaEcer;
+        el.pHargaGrosir.value = DEFAULTS.hargaGrosir;
+        el.pUpahNormal.value = DEFAULTS.upahNormal;
+        el.pUpahLembur.value = DEFAULTS.upahLembur;
+        el.pAksReg.value = DEFAULTS.aksReg;
+        el.pAksJum.value = DEFAULTS.aksJum;
+        el.pBiayaTetap.value = DEFAULTS.biayaTetap;
+
+        setPresetActive("default");
+        renderAll();
+      }
+
+      // Event Bindings
+      el.inpReguler.addEventListener("input", () => {
+        clearPresetActive();
+        renderAll();
+      });
+
+      el.inpJumbo.addEventListener("input", () => {
+        clearPresetActive();
+        renderAll();
+      });
+
+      el.inpSusutRange.addEventListener("input", () => {
+        el.inpSusutNum.value = el.inpSusutRange.value;
+        clearPresetActive();
+        renderAll();
+      });
+
+      el.inpSusutNum.addEventListener("input", () => {
+        let v = parseFloat(el.inpSusutNum.value);
+        if (!Number.isFinite(v)) v = 0;
+        v = Math.max(0, Math.min(20, v));
+        el.inpSusutRange.value = v;
+        clearPresetActive();
+        renderAll();
+      });
+
+      document.querySelectorAll(".param-input").forEach((inp) => {
+        inp.addEventListener("input", renderAll);
+      });
+
+      // Stepper +/- buttons
+      document.querySelectorAll(".stepper-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = document.getElementById(btn.dataset.target);
+          const step = parseInt(btn.dataset.step, 10);
+          const cur = Math.max(0, parseInt(target.value || "0", 10));
+          target.value = Math.max(0, cur + step);
+          clearPresetActive();
+          renderAll();
+        });
+      });
+
+      // Preset buttons
+      document.querySelectorAll(".preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const preset = PRESETS[btn.dataset.preset];
+          if (!preset) return;
+          el.inpReguler.value = preset.reguler;
+          el.inpJumbo.value = preset.jumbo;
+          el.inpSusutRange.value = preset.susut;
+          el.inpSusutNum.value = preset.susut;
           setPresetActive(btn.dataset.preset);
           renderAll();
         });
       });
+
       // Accordion toggle
       el.btnToggleParams.addEventListener("click", () => {
         const isOpen = el.accordionParams.classList.toggle("accordion-open");
         el.btnToggleParams.setAttribute("aria-expanded", String(isOpen));
       });
+
       // Reset button
       el.btnResetAll.addEventListener("click", resetAllToDefaults);
+
       // Tabs switching
       document.querySelectorAll(".tab-btn").forEach((tabBtn) => {
         tabBtn.addEventListener("click", () => {
@@ -23,6 +2505,7 @@
           });
         });
       });
+
       // Kloter table click-to-load
       el.kloterTableBody.addEventListener("click", (e) => {
         const rowOrBtn = e.target.closest("[data-reg]");
@@ -36,6 +2519,7 @@
         // Switch back to main results tab so user sees the loaded result
         document.querySelector('.tab-btn[data-tab="hasil"]').click();
       });
+
       // Initial render
       renderAll();
     })();
