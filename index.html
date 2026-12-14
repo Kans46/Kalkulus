@@ -1,0 +1,44 @@
+          setPresetActive(btn.dataset.preset);
+          renderAll();
+        });
+      });
+      // Accordion toggle
+      el.btnToggleParams.addEventListener("click", () => {
+        const isOpen = el.accordionParams.classList.toggle("accordion-open");
+        el.btnToggleParams.setAttribute("aria-expanded", String(isOpen));
+      });
+      // Reset button
+      el.btnResetAll.addEventListener("click", resetAllToDefaults);
+      // Tabs switching
+      document.querySelectorAll(".tab-btn").forEach((tabBtn) => {
+        tabBtn.addEventListener("click", () => {
+          const target = tabBtn.dataset.tab;
+          document.querySelectorAll(".tab-btn").forEach((b) => {
+            const active = b === tabBtn;
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-selected", String(active));
+          });
+          document.querySelectorAll(".tab-panel").forEach((p) => {
+            p.classList.toggle("active", p.id === `panel-${target}`);
+          });
+        });
+      });
+      // Kloter table click-to-load
+      el.kloterTableBody.addEventListener("click", (e) => {
+        const rowOrBtn = e.target.closest("[data-reg]");
+        if (!rowOrBtn) return;
+        el.inpReguler.value = rowOrBtn.dataset.reg;
+        el.inpJumbo.value = rowOrBtn.dataset.jum;
+        el.inpSusutRange.value = 0;
+        el.inpSusutNum.value = 0;
+        clearPresetActive();
+        renderAll();
+        // Switch back to main results tab so user sees the loaded result
+        document.querySelector('.tab-btn[data-tab="hasil"]').click();
+      });
+      // Initial render
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
